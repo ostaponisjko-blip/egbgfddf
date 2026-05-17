@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Шифратор зображень</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; line-height: 1.6; }
+        .block { border: 1px solid #ccc; padding: 20px; border-radius: 8px; margin-bottom: 20px; background: #f9f9f9; }
+        button { background: #007bff; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        button:hover { background: #0056b3; }
+        input[type="file"] { margin-bottom: 15px; }
+        .key-display { font-family: monospace; background: #eee; padding: 5px 10px; border-radius: 4px; font-size: 18px; word-break: break-all; display: inline-block; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+    <h2>Зашифрувати фотографію</h2>
+    <div class="block">
+        <label>1. Виберіть фото: </label><br>
+        <input type="file" id="uploadFile" accept="image/*"><br>
+        <button onclick="encryptImage()">Зашифрувати та завантажити</button>
+        <div id="encryptResult" style="display:none;">
+            <p>Ваш випадковий ключ з 20 символів (ЗБЕРЕЖІТЬ ЙОГО):</p>
+            <div class="key-display" id="generatedKey"></div>
+            <p style="color: green; font-weight: bold;">Зашифрований файл (.enc) автоматично завантажено!</p>
+        </div>
+    </div>
+
+    <h2>Розшифрувати фотографію</h2>
+    <div class="block">
+        <label>1. Виберіть зашифрований файл (.enc): </label><br>
+        <input type="file" id="encryptedFile" accept=".enc"><br>
+        <label>2. Введіть 20-значний ключ: </label><br>
+        <input type="text" id="inputKey" maxlength="20" style="width: 100%; padding: 8px; margin: 10px 0; font-family: monospace; box-sizing: border-box;"><br>
+        <button onclick="decryptImage()">Розшифрувати</button>
+        <div id="decryptResult" style="margin-top: 15px;"></div>
+    </div>
+
+    <script>
+        // Функція генерації 20 випадкових символів
+        function generateRandomKey(length = 20) {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()';
+            let result = '';
+            for (let i = 0; i < length; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return result;
+        }
+
+        // Алгоритм XOR шифрування / розшифрування байтів за допомогою ключа
+        function xorProcess(byteArray, keyStr) {
+            const keyBytes = new TextEncoder().encode(keyStr);
+            const output = new Uint8Array(byteArray.length);
+            for (let i = 0; i < byteArray.length; i++) {
+                output[i] = byteArray[i] ^ keyBytes[i % keyBytes.length];
+            }
+            return output;
+        }
+
+        // Логіка шифрування
+        function encryptImage() {
+            const fileInput = document.getElementById('uploadFile');
+            if (fileInput.files.length === 0) return alert('Будь ласка, виберіть файл зображення!');
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const arrayBuffer = e.target.result;
+                const byteArray = new Uint8Array(arrayBuffer);
+                
+                // Генеруємо 20-значний ключ
+                const key = generateRandomKey(20);
+                
+                // Шифруємо масив байтів
+                const encryptedBytes = xorProcess(byteArray, key);
+                
+                // Створюємо файл для завантаження
+                const blob = new Blob([encryptedBytes], { type: 'application/octet-stream' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = file.name + '.enc';
+                link.click();
+
+                // Показуємо ключ користувачу
+                document.getElementById('generatedKey').innerText = key;
+                document.getElementById('encryptResult').style.display = 'block';
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Логіка розшифрування
+        function decryptImage() {
+            const fileInput = document.getElementById('encryptedFile');
+            const keyInput = document.getElementById('inputKey').value;
+            const resultDiv = document.getElementById('decryptResult');
+
+            if (fileInput.files.length === 0) return alert('Виберіть зашифрований файл!');
+            if (keyInput.length !== 20) return alert('Ключ має складатися рівно з 20 символів!');
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const arrayBuffer = e.target.result;
+                const byteArray = new Uint8Array(arrayBuffer);
+                
+                // Розшифровуємо (XOR у зворотний бік працює так само)
+                const decryptedBytes = xorProcess(byteArray, keyInput);
+                
+                // Намагаємося перетворити байти назад у картинку
+                const blob = new Blob([decryptedBytes], { type: 'image/jpeg' }); // Тип базовий, браузер розпізнає магічні байти
+                const imageUrl = URL.createObjectURL(blob);
+                
+                // Виводимо картинку на екран
+                resultDiv.innerHTML = `<p>Успішно розшифровано:</p><img src="${imageUrl}" style="max-width:100%; border-radius:5px;">`;
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+    </script>
+</body>
+</html>
